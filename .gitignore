@@ -1,0 +1,4 @@
+node_modules/
+database/files.db
+uploads/
+.env

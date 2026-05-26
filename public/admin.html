@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MyVault – Admin</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .admin-layout {
+      max-width: 1000px;
+      margin: 32px auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Stats Grid ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s;
+    }
+
+    .stat-card:hover {
+      border-color: var(--accent);
+    }
+
+    .stat-card-icon {
+      font-size: 28px;
+    }
+
+    .stat-card-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .stat-card-value {
+      font-size: 28px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ── Users Table ── */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead tr {
+      background: var(--surface2);
+    }
+
+    th {
+      padding: 12px 18px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    td {
+      padding: 14px 18px;
+      font-size: 14px;
+      color: var(--text);
+      border-top: 1px solid var(--border);
+    }
+
+    tr:hover td {
+      background: var(--surface2);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-admin {
+      background: rgba(167,139,250,0.15);
+      color: var(--accent-bright);
+      border: 1px solid rgba(167,139,250,0.3);
+    }
+
+    .badge-user {
+      background: rgba(107,107,138,0.15);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .user-storage-bar {
+      width: 100px;
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 999px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    .user-storage-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #60a5fa);
+      border-radius: 999px;
+    }
+
+    .td-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .btn-sm-promote {
+      background: rgba(167,139,250,0.1);
+      color: var(--accent-bright);
+      border-color: rgba(167,139,250,0.2);
+    }
+
+    .btn-sm-promote:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-sm-delete {
+      background: rgba(248,113,113,0.1);
+      color: var(--danger);
+      border-color: rgba(248,113,113,0.2);
+    }
+
+    .btn-sm-delete:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .you-badge {
+      font-size: 11px;
+      color: var(--accent-bright);
+      margin-left: 6px;
+    }
+
+    .access-denied {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 60vh;
+      gap: 16px;
+      color: var(--text-muted);
+    }
+
+    .access-denied .icon {
+      font-size: 56px;
+    }
+
+    .access-denied h2 {
+      font-size: 22px;
+      color: var(--text);
+    }
+
+    .access-denied p {
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body class="dashboard-page">
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <h1>🔒 MyVault</h1>
+    </div>
+    <div class="header-right">
+      <div class="user-badge">
+        <div class="user-avatar" id="userAvatar"></div>
+        <span id="welcomeUser"></span>
+      </div>
+      <a href="/dashboard.html" style="text-decoration:none;">
+        <button class="btn-logout">📁 Files</button>
+      </a>
+      <a href="/notes.html" style="text-decoration:none;">
+        <button class="btn-logout">📝 Notes</button>
+      </a>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <!-- Admin Layout -->
+  <div class="admin-layout" id="adminLayout">
+    <p style="color:var(--text-muted);">Checking access...</p>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" style="display:none;"></div>
+
+  <script>
+    const token    = localStorage.getItem('token');
+    const username = localStorage.getItem('username');
+
+    if (!token) window.location.href = '/login.html';
+
+    document.getElementById('welcomeUser').textContent = username;
+    document.getElementById('userAvatar').textContent  = username ? username[0].toUpperCase() : '?';
+
+    // ── Toast ──────────────────────────────────────────────────────────
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      toast.textContent   = msg;
+      toast.className     = 'toast ' + type;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+
+    // ── Logout ─────────────────────────────────────────────────────────
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('username');
+      window.location.href = '/login.html';
+    }
+
+    // ── Format bytes ───────────────────────────────────────────────────
+    function formatSize(bytes) {
+      if (bytes < 1024)        return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    // ── Load Admin Panel ───────────────────────────────────────────────
+    async function loadAdmin() {
+      const [statsRes, usersRes] = await Promise.all([
+        fetch('/api/admin/stats', { headers: { Authorization: 'Bearer ' + token } }),
+        fetch('/api/admin/users', { headers: { Authorization: 'Bearer ' + token } })
+      ]);
+
+      // Check admin access
+      if (statsRes.status === 403) {
+        document.getElementById('adminLayout').innerHTML = `
+          <div class="access-denied">
+            <div class="icon">🚫</div>
+            <h2>Access Denied</h2>
+            <p>You do not have admin privileges.</p>
+          </div>`;
+        return;
+      }
+
+      const stats = await statsRes.json();
+      const users = await usersRes.json();
+
+      document.getElementById('adminLayout').innerHTML = `
+
+        <!-- Stats -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-card-icon">👥</div>
+            <div class="stat-card-label">Total Users</div>
+            <div class="stat-card-value">${stats.total_users}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-icon">📄</div>
+            <div class="stat-card-label">Total Files</div>
+            <div class="stat-card-value">${stats.total_files}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-icon">💾</div>
+            <div class="stat-card-label">Total Storage Used</div>
+            <div class="stat-card-value">${formatSize(stats.total_used)}</div>
+          </div>
+        </div>
+
+        <!-- Users Table -->
+        <div class="table-wrap">
+          <div class="table-header">
+            <span class="table-title">👥 All Users</span>
+            <span style="font-size:13px; color:var(--text-muted);">${users.length} user${users.length !== 1 ? 's' : ''}</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Files</th>
+                <th>Storage</th>
+                <th>Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${users.map(u => {
+                const isYou   = u.username === username;
+                const pct     = Math.min((u.used / u.storage_limit) * 100, 100).toFixed(0);
+                return `
+                  <tr>
+                    <td>
+                      ${u.username}
+                      ${isYou ? '<span class="you-badge">(you)</span>' : ''}
+                    </td>
+                    <td>
+                      <span class="badge ${u.is_admin ? 'badge-admin' : 'badge-user'}">
+                        ${u.is_admin ? '⭐ Admin' : 'User'}
+                      </span>
+                    </td>
+                    <td>${u.file_count}</td>
+                    <td>
+                      <div class="user-storage-bar">
+                        <div class="user-storage-fill" style="width:${pct}%"></div>
+                      </div>
+                      ${formatSize(u.used)} / ${formatSize(u.storage_limit)}
+                    </td>
+                    <td>${u.created_at && u.created_at !== '2026-01-01 00:00:00' && u.created_at !== '1970-01-01' ? new Date(u.created_at).toLocaleDateString('en-GB') : '—'}</td>
+                    <td>
+                      <div class="td-actions">
+                        ${!isYou ? `
+                          <button class="btn-sm btn-sm-promote"
+                            onclick="toggleAdmin(${u.id}, '${u.username}', ${u.is_admin})">
+                            ${u.is_admin ? '⬇ Demote' : '⬆ Promote'}
+                          </button>
+                          <button class="btn-sm btn-sm-delete"
+                            onclick="deleteUser(${u.id}, '${u.username}')">
+                            🗑 Delete
+                          </button>
+                        ` : '<span style="color:var(--text-muted); font-size:12px;">—</span>'}
+                      </div>
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ── Toggle Admin ───────────────────────────────────────────────────
+    async function toggleAdmin(id, name, currentStatus) {
+      const action = currentStatus ? 'demote' : 'promote';
+      if (!confirm(`Are you sure you want to ${action} "${name}"?`)) return;
+
+      const res  = await fetch('/api/admin/users/' + id + '/toggle-admin', {
+        method : 'PATCH',
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        showToast('✅ ' + data.message, 'success');
+        loadAdmin();
+      } else {
+        showToast('❌ ' + data.error, 'error');
+      }
+    }
+
+    // ── Delete User ────────────────────────────────────────────────────
+    async function deleteUser(id, name) {
+      if (!confirm(`Delete user "${name}" and ALL their files and notes?\n\nThis CANNOT be undone.`)) return;
+
+      const res  = await fetch('/api/admin/users/' + id, {
+        method : 'DELETE',
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        showToast('🗑 User deleted.', 'info');
+        loadAdmin();
+      } else {
+        showToast('❌ ' + data.error, 'error');
+      }
+    }
+
+    // ── Init ───────────────────────────────────────────────────────────
+    loadAdmin();
+  </script>
+
+</body>
+</html>

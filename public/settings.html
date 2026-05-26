@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MyVault – Settings</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .settings-layout {
+      max-width: 560px;
+      margin: 40px auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .settings-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .settings-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .settings-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .settings-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-input-wrap {
+      position: relative;
+    }
+
+    .form-input-wrap .input-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 15px;
+      pointer-events: none;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 14px 12px 42px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border 0.2s, box-shadow 0.2s;
+    }
+
+    .form-input:focus {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .profile-info {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px;
+      background: var(--surface2);
+      border-radius: 12px;
+    }
+
+    .profile-avatar-large {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), #60a5fa);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .profile-details {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .profile-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .profile-role {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body class="dashboard-page">
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <h1>🔒 MyVault</h1>
+    </div>
+    <div class="header-right">
+      <div class="user-badge">
+        <div class="user-avatar" id="userAvatar"></div>
+        <span id="welcomeUser"></span>
+      </div>
+      <a href="/dashboard.html" style="text-decoration:none;">
+        <button class="btn-logout">📁 Files</button>
+      </a>
+      <a href="/notes.html" style="text-decoration:none;">
+        <button class="btn-logout">📝 Notes</button>
+      </a>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <!-- Settings Layout -->
+  <div class="settings-layout">
+
+    <div>
+      <div class="settings-title">⚙ Settings</div>
+      <div class="settings-subtitle">Manage your account preferences</div>
+    </div>
+
+    <!-- Profile Card -->
+    <div class="settings-card">
+      <div class="settings-card-title">👤 Profile</div>
+      <div class="profile-info">
+        <div class="profile-avatar-large" id="profileAvatar"></div>
+        <div class="profile-details">
+          <div class="profile-name" id="profileName"></div>
+          <div class="profile-role" id="profileRole">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Change Password Card -->
+    <div class="settings-card">
+      <div class="settings-card-title">🔑 Change Password</div>
+
+      <div class="form-group">
+        <label class="form-label">Current Password</label>
+        <div class="form-input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" id="currentPassword" class="form-input"
+                 placeholder="Enter current password" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">New Password</label>
+        <div class="form-input-wrap">
+          <span class="input-icon">🔑</span>
+          <input type="password" id="newPassword" class="form-input"
+                 placeholder="Enter new password" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Confirm New Password</label>
+        <div class="form-input-wrap">
+          <span class="input-icon">✅</span>
+          <input type="password" id="confirmPassword" class="form-input"
+                 placeholder="Confirm new password" autocomplete="off" />
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="changePassword()">
+        🔐 Update Password
+      </button>
+
+      <p id="passwordMessage" class="message"></p>
+    </div>
+
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" style="display:none;"></div>
+
+  <script>
+    const token    = localStorage.getItem('token');
+    const username = localStorage.getItem('username');
+
+    if (!token) window.location.href = '/login.html';
+
+    document.getElementById('welcomeUser').textContent  = username;
+    document.getElementById('userAvatar').textContent   = username ? username[0].toUpperCase() : '?';
+    document.getElementById('profileAvatar').textContent = username ? username[0].toUpperCase() : '?';
+    document.getElementById('profileName').textContent  = username;
+
+    // ── Toast ──────────────────────────────────────────────────────────
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      toast.textContent   = msg;
+      toast.className     = 'toast ' + type;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+
+    // ── Logout ─────────────────────────────────────────────────────────
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('username');
+      window.location.href = '/login.html';
+    }
+
+    // ── Load profile info ──────────────────────────────────────────────
+    async function loadProfile() {
+      const res  = await fetch('/api/auth/me', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const data = await res.json();
+      document.getElementById('profileRole').textContent =
+        data.is_admin ? '⭐ Admin' : '👤 User';
+    }
+
+    // ── Change Password ────────────────────────────────────────────────
+    async function changePassword() {
+      const currentPassword = document.getElementById('currentPassword').value;
+      const newPassword     = document.getElementById('newPassword').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      const msg             = document.getElementById('passwordMessage');
+
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        msg.textContent = 'Please fill in all fields.';
+        msg.style.color = '#f87171';
+        return;
+      }
+
+      if (newPassword !== confirmPassword) {
+        msg.textContent = 'New passwords do not match.';
+        msg.style.color = '#f87171';
+        return;
+      }
+
+      if (newPassword.length < 4) {
+        msg.textContent = 'New password must be at least 4 characters.';
+        msg.style.color = '#f87171';
+        return;
+      }
+
+      const res  = await fetch('/api/auth/change-password', {
+        method : 'POST',
+        headers: {
+          Authorization  : 'Bearer ' + token,
+          'Content-Type' : 'application/json'
+        },
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        msg.textContent = '✅ ' + data.message;
+        msg.style.color = '#4ade80';
+        document.getElementById('currentPassword').value = '';
+        document.getElementById('newPassword').value     = '';
+        document.getElementById('confirmPassword').value = '';
+        showToast('🔐 Password updated!', 'success');
+      } else {
+        msg.textContent = '❌ ' + data.error;
+        msg.style.color = '#f87171';
+      }
+    }
+
+    // ── Init ───────────────────────────────────────────────────────────
+    loadProfile();
+  </script>
+
+</body>
+</html>

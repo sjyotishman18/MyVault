@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MyVault – Notes</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .notes-layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 20px;
+      max-width: 1100px;
+      margin: 32px auto;
+      padding: 0 20px;
+    }
+
+    /* ── Sidebar ── */
+    .notes-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-new-note {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, var(--accent), #6d45b0);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 20px rgba(124,92,191,0.3);
+    }
+
+    .btn-new-note:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 24px rgba(124,92,191,0.5);
+    }
+
+    .notes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: calc(100vh - 200px);
+      overflow-y: auto;
+    }
+
+    .note-item {
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .note-item:hover {
+      border-color: var(--accent);
+      background: var(--surface2);
+    }
+
+    .note-item.active {
+      border-color: var(--accent-bright);
+      background: var(--accent-glow);
+    }
+
+    .note-item-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .note-item-date {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .notes-empty-sidebar {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 20px;
+    }
+
+    /* ── Editor ── */
+    .notes-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .editor-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .editor-title {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+      transition: border 0.2s, box-shadow 0.2s;
+    }
+
+    .editor-title:focus {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .editor-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-save {
+      padding: 10px 20px;
+      background: linear-gradient(135deg, var(--accent), #6d45b0);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-save:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(124,92,191,0.4);
+    }
+
+    .btn-delete-note {
+      padding: 10px 16px;
+      background: rgba(248,113,113,0.1);
+      color: var(--danger);
+      border: 1px solid rgba(248,113,113,0.2);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-delete-note:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .editor-textarea {
+      width: 100%;
+      min-height: calc(100vh - 280px);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      line-height: 1.7;
+      resize: vertical;
+      outline: none;
+      transition: border 0.2s, box-shadow 0.2s;
+      tab-size: 2;
+    }
+
+    .editor-textarea:focus {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .editor-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 280px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text-muted);
+      gap: 12px;
+    }
+
+    .editor-placeholder .placeholder-icon {
+      font-size: 48px;
+    }
+
+    .editor-placeholder p {
+      font-size: 14px;
+    }
+
+    .autosave-indicator {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    .autosave-indicator.saved {
+      color: var(--success);
+    }
+  </style>
+</head>
+<body class="dashboard-page">
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <h1>🔒 MyVault</h1>
+    </div>
+    <div class="header-right">
+      <div class="user-badge">
+        <div class="user-avatar" id="userAvatar"></div>
+        <span id="welcomeUser"></span>
+      </div>
+      <a href="/dashboard.html" style="text-decoration:none;">
+        <button class="btn-logout">📁 Files</button>
+      </a>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <!-- Notes Layout -->
+  <div class="notes-layout">
+
+    <!-- Sidebar -->
+    <div class="notes-sidebar">
+      <button class="btn-new-note" onclick="newNote()">+ New Note</button>
+      <div class="notes-list" id="notesList">
+        <p class="notes-empty-sidebar">Loading notes...</p>
+      </div>
+    </div>
+
+    <!-- Editor -->
+    <div class="notes-editor" id="notesEditor">
+      <div class="editor-placeholder">
+        <div class="placeholder-icon">📝</div>
+        <p>Select a note or create a new one</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" style="display:none;"></div>
+
+  <script>
+    const token    = localStorage.getItem('token');
+    const username = localStorage.getItem('username');
+
+    if (!token) window.location.href = '/login.html';
+
+    document.getElementById('welcomeUser').textContent = username;
+    document.getElementById('userAvatar').textContent  = username ? username[0].toUpperCase() : '?';
+
+    let currentNoteId  = null;
+    let autosaveTimer  = null;
+
+    // ── Toast ───────────────────────────────────────────────────────────
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      toast.textContent  = msg;
+      toast.className    = 'toast ' + type;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+
+    // ── Logout ──────────────────────────────────────────────────────────
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('username');
+      window.location.href = '/login.html';
+    }
+
+    // ── Load Notes List ─────────────────────────────────────────────────
+    async function loadNotes() {
+      const res   = await fetch('/api/notes', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const notes = await res.json();
+      const list  = document.getElementById('notesList');
+
+      if (!notes.length) {
+        list.innerHTML = '<p class="notes-empty-sidebar">No notes yet.<br>Click + New Note!</p>';
+        return;
+      }
+
+      list.innerHTML = notes.map(note => `
+        <div class="note-item ${note.id === currentNoteId ? 'active' : ''}"
+             id="note-item-${note.id}"
+             onclick="openNote(${note.id})">
+          <div class="note-item-title">${note.title}</div>
+          <div class="note-item-date">${new Date(note.updated_at).toLocaleString()}</div>
+        </div>
+      `).join('');
+    }
+
+    // ── Open Note ───────────────────────────────────────────────────────
+    async function openNote(id) {
+      currentNoteId = id;
+
+      const res  = await fetch('/api/notes/' + id, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const note = await res.json();
+
+      renderEditor(note.title, note.content);
+      loadNotes();
+    }
+
+    // ── New Note ────────────────────────────────────────────────────────
+    async function newNote() {
+      const res  = await fetch('/api/notes', {
+        method : 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body   : JSON.stringify({ title: 'Untitled Note', content: '' })
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        currentNoteId = data.id;
+        await loadNotes();
+        renderEditor('Untitled Note', '');
+        document.getElementById('editorTitle').focus();
+        document.getElementById('editorTitle').select();
+      } else {
+        showToast('❌ ' + data.error, 'error');
+      }
+    }
+
+    // ── Render Editor ───────────────────────────────────────────────────
+    function renderEditor(title, content) {
+      document.getElementById('notesEditor').innerHTML = `
+        <div class="editor-toolbar">
+          <input type="text" class="editor-title" id="editorTitle"
+                 value="${title.replace(/"/g, '&quot;')}"
+                 oninput="scheduleAutosave()" />
+          <div class="editor-actions">
+            <span class="autosave-indicator" id="autosaveIndicator">All changes saved</span>
+            <button class="btn-save" onclick="saveNote()">💾 Save</button>
+            <button class="btn-delete-note" onclick="deleteNote()">🗑 Delete</button>
+          </div>
+        </div>
+        <textarea class="editor-textarea" id="editorContent"
+                  placeholder="Start typing your note, paste code, or write anything..."
+                  oninput="scheduleAutosave()">${content}</textarea>
+      `;
+    }
+
+    // ── Save Note ───────────────────────────────────────────────────────
+    async function saveNote() {
+      if (!currentNoteId) return;
+
+      const title   = document.getElementById('editorTitle').value.trim() || 'Untitled';
+      const content = document.getElementById('editorContent').value;
+
+      const res  = await fetch('/api/notes/' + currentNoteId, {
+        method : 'PUT',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body   : JSON.stringify({ title, content })
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        const indicator = document.getElementById('autosaveIndicator');
+        if (indicator) {
+          indicator.textContent = '✅ Saved';
+          indicator.classList.add('saved');
+          setTimeout(() => {
+            indicator.textContent = 'All changes saved';
+            indicator.classList.remove('saved');
+          }, 2000);
+        }
+        loadNotes();
+      } else {
+        showToast('❌ ' + data.error, 'error');
+      }
+    }
+
+    // ── Autosave ────────────────────────────────────────────────────────
+    function scheduleAutosave() {
+      const indicator = document.getElementById('autosaveIndicator');
+      if (indicator) {
+        indicator.textContent = 'Unsaved changes...';
+        indicator.classList.remove('saved');
+      }
+      clearTimeout(autosaveTimer);
+      autosaveTimer = setTimeout(() => { saveNote(); }, 1500);
+    }
+
+    // ── Delete Note ─────────────────────────────────────────────────────
+    async function deleteNote() {
+      if (!currentNoteId) return;
+      if (!confirm('Delete this note? This cannot be undone.')) return;
+
+      const res = await fetch('/api/notes/' + currentNoteId, {
+        method : 'DELETE',
+        headers: { Authorization: 'Bearer ' + token }
+      });
+
+      if (res.ok) {
+        currentNoteId = null;
+        document.getElementById('notesEditor').innerHTML = `
+          <div class="editor-placeholder">
+            <div class="placeholder-icon">📝</div>
+            <p>Select a note or create a new one</p>
+          </div>`;
+        showToast('🗑 Note deleted.', 'info');
+        loadNotes();
+      } else {
+        const data = await res.json();
+        showToast('❌ ' + data.error, 'error');
+      }
+    }
+
+    // ── Keyboard shortcut: Ctrl+S to save ───────────────────────────────
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        saveNote();
+      }
+    });
+
+    // ── Init ────────────────────────────────────────────────────────────
+    loadNotes();
+  </script>
+
+</body>
+</html>

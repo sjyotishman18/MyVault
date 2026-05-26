@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MyVault – Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .btn-preview {
+      background: rgba(167,139,250,0.1);
+      color: #a78bfa;
+      border: 1px solid rgba(167,139,250,0.2) !important;
+    }
+    .btn-preview:hover {
+      background: #a78bfa !important;
+      color: #fff !important;
+    }
+  </style>
+</head>
+<body class="dashboard-page">
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <h1>🔒 MyVault</h1>
+    </div>
+    <div class="header-right">
+      <div class="user-badge">
+        <div class="user-avatar" id="userAvatar"></div>
+        <span id="welcomeUser"></span>
+      </div>
+      <a href="/notes.html" style="text-decoration:none;">
+        <button class="btn-logout">📝 Notes</button>
+      </a>
+      <a href="/settings.html" style="text-decoration:none;">
+        <button class="btn-logout">⚙ Settings</button>
+      </a>
+      <a href="/admin.html" id="adminLink" style="display:none; text-decoration:none;">
+        <button class="btn-logout">⚙ Admin</button>
+      </a>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main>
+
+    <!-- Storage Card -->
+    <div class="card">
+      <div class="card-title">Storage</div>
+      <div class="storage-label">
+        <span>Used Space</span>
+        <span id="storageText">Loading...</span>
+      </div>
+      <div class="storage-bar">
+        <div class="storage-fill" id="storageFill"></div>
+      </div>
+      <div class="storage-stats">
+        <div class="storage-stat">
+          <span class="storage-stat-label">Used</span>
+          <span class="storage-stat-value" id="statUsed">—</span>
+        </div>
+        <div class="storage-stat">
+          <span class="storage-stat-label">Free</span>
+          <span class="storage-stat-value" id="statFree">—</span>
+        </div>
+        <div class="storage-stat">
+          <span class="storage-stat-label">Total</span>
+          <span class="storage-stat-value" id="statTotal">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload Card -->
+    <div class="card">
+      <div class="card-title">Upload File</div>
+      <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" onchange="handleFileSelect()" />
+        <div class="upload-icon">☁️</div>
+        <p><span>Click to choose</span> or drag & drop a file here</p>
+        <p id="selectedFileName" style="margin-top:8px; color:#a78bfa; font-size:13px;"></p>
+      </div>
+      <div class="upload-progress" id="uploadProgress">
+        <div class="upload-progress-fill" id="uploadProgressFill"></div>
+      </div>
+      <button class="btn-primary" onclick="uploadFile()">⬆ Upload File</button>
+    </div>
+
+    <!-- Files Card -->
+    <div class="card">
+      <div class="file-list-header">
+        <div class="card-title" style="margin-bottom:0;">Your Files</div>
+        <span class="file-count" id="fileCount"></span>
+      </div>
+      <div class="search-wrap" style="margin-bottom:16px;">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search files..." oninput="loadFiles()" />
+      </div>
+      <div class="file-list" id="fileList">
+        <p style="color:var(--text-muted); font-size:14px;">Loading files...</p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" style="display:none;"></div>
+
+  <script>
+    const token    = localStorage.getItem('token');
+    const username = localStorage.getItem('username');
+
+    if (!token) window.location.href = '/login.html';
+
+    document.getElementById('welcomeUser').textContent = username;
+    document.getElementById('userAvatar').textContent  = username ? username[0].toUpperCase() : '?';
+
+    // ── Toast ─────────────────────────────────────────────────────────────
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      toast.textContent   = msg;
+      toast.className     = 'toast ' + type;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+
+    // ── Logout ────────────────────────────────────────────────────────────
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('username');
+      window.location.href = '/login.html';
+    }
+
+    // ── Format bytes ──────────────────────────────────────────────────────
+    function formatSize(bytes) {
+      if (bytes < 1024)        return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    // ── File type icon ────────────────────────────────────────────────────
+    function getFileIcon(name) {
+      const ext = name.split('.').pop().toLowerCase();
+      if (['jpg','jpeg','png','gif','webp','svg'].includes(ext)) return { icon: '🖼️', cls: 'img'   };
+      if (['pdf'].includes(ext))                                  return { icon: '📕', cls: 'pdf'   };
+      if (['doc','docx','txt','md'].includes(ext))                return { icon: '📝', cls: 'doc'   };
+      if (['mp4','mov','avi','mkv'].includes(ext))                return { icon: '🎬', cls: 'vid'   };
+      if (['zip','rar','7z','tar'].includes(ext))                 return { icon: '📦', cls: 'zip'   };
+      if (['mp3','wav','ogg'].includes(ext))                      return { icon: '🎵', cls: 'other' };
+      return { icon: '📄', cls: 'other' };
+    }
+
+    // ── Load Storage ──────────────────────────────────────────────────────
+    async function loadStorage() {
+      const res  = await fetch('/api/files/storage', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const data = await res.json();
+      const percent = Math.min((data.used / data.total) * 100, 100).toFixed(1);
+      document.getElementById('storageFill').style.width = percent + '%';
+      document.getElementById('storageText').textContent = percent + '% used';
+      document.getElementById('statUsed').textContent    = formatSize(data.used);
+      document.getElementById('statFree').textContent    = formatSize(data.remaining);
+      document.getElementById('statTotal').textContent   = formatSize(data.total);
+    }
+
+    // ── Load Files ────────────────────────────────────────────────────────
+    async function loadFiles() {
+      const search = document.getElementById('searchInput').value.trim();
+      const url    = search ? '/api/files?search=' + encodeURIComponent(search) : '/api/files';
+      const res    = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+      const files  = await res.json();
+      const list   = document.getElementById('fileList');
+
+      document.getElementById('fileCount').textContent =
+        files.length ? files.length + ' file' + (files.length > 1 ? 's' : '') : '';
+
+      if (!files.length) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📂</div>
+            <p>No files found. Upload your first file!</p>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = files.map(function(file) {
+        const fi = getFileIcon(file.original_name);
+        return `
+          <div class="file-item" id="file-${file.id}">
+            <div class="file-left">
+              <div class="file-icon ${fi.cls}">${fi.icon}</div>
+              <div class="file-info">
+                <span class="file-name">${file.original_name}</span>
+                <span class="file-meta">${formatSize(file.size)} · ${new Date(file.uploaded_at).toLocaleString()}</span>
+              </div>
+            </div>
+            <div class="file-actions">
+              <button class="btn-action btn-preview" onclick="openPreview(${file.id}, '${file.original_name.replace(/'/g, "\\'")}')">👁 Preview</button>
+              <button class="btn-action btn-dl"      onclick="downloadFile(${file.id})">⬇ Download</button>
+              <button class="btn-action btn-rn"      onclick="renameFile(${file.id}, '${file.original_name.replace(/'/g, "\\'")}')">✏ Rename</button>
+              <button class="btn-action btn-del"     onclick="deleteFile(${file.id})">🗑 Delete</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ── File Select Preview ───────────────────────────────────────────────
+    function handleFileSelect() {
+      const fileInput = document.getElementById('fileInput');
+      const label     = document.getElementById('selectedFileName');
+      if (fileInput.files[0]) {
+        label.textContent = '📄 ' + fileInput.files[0].name +
+          ' (' + formatSize(fileInput.files[0].size) + ')';
+      }
+    }
+
+    // ── Drag & Drop ───────────────────────────────────────────────────────
+    const uploadArea = document.getElementById('uploadArea');
+    uploadArea.addEventListener('dragover',  (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+    uploadArea.addEventListener('dragleave', ()  => { uploadArea.classList.remove('dragover'); });
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length) {
+        document.getElementById('fileInput').files = files;
+        handleFileSelect();
+      }
+    });
+
+    // ── Upload File ───────────────────────────────────────────────────────
+    async function uploadFile() {
+      const fileInput = document.getElementById('fileInput');
+      if (!fileInput.files[0]) { showToast('Please select a file first.', 'error'); return; }
+
+      const progress     = document.getElementById('uploadProgress');
+      const progressFill = document.getElementById('uploadProgressFill');
+      progress.style.display = 'block';
+
+      let width = 0;
+      const interval = setInterval(() => {
+        if (width >= 85) clearInterval(interval);
+        else { width += 5; progressFill.style.width = width + '%'; }
+      }, 80);
+
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+
+      const res  = await fetch('/api/files/upload', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
+        body: formData
+      });
+      const data = await res.json();
+
+      clearInterval(interval);
+      progressFill.style.width = '100%';
+      setTimeout(() => { progress.style.display = 'none'; progressFill.style.width = '0%'; }, 600);
+
+      if (res.ok) {
+        showToast('✅ File uploaded successfully!', 'success');
+        fileInput.value = '';
+        document.getElementById('selectedFileName').textContent = '';
+        loadFiles();
+        loadStorage();
+      } else {
+        showToast('❌ ' + data.error, 'error');
+      }
+    }
+
+    // ── Download File ─────────────────────────────────────────────────────
+    async function downloadFile(id) {
+      const res = await fetch('/api/files/download/' + id, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      if (!res.ok) { showToast('Failed to download file.', 'error'); return; }
+      const blob = await res.blob();
+      const contentDisposition = res.headers.get('Content-Disposition');
+      let filename = 'download';
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename="?([^"]+)"?/);
+        if (match) filename = match[1];
+      }
+      const url = URL.createObjectURL(blob);
+      const a   = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      URL.revokeObjectURL(url);
+      showToast('⬇ Downloading ' + filename, 'info');
+    }
+
+    // ── Rename File ───────────────────────────────────────────────────────
+    async function renameFile(id, currentName) {
+      const newName = prompt('Enter new name:', currentName);
+      if (!newName || newName.trim() === currentName) return;
+      const res  = await fetch('/api/files/rename/' + id, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newName: newName.trim() })
+      });
+      const data = await res.json();
+      if (res.ok) { showToast('✏ File renamed!', 'success'); loadFiles(); }
+      else { showToast('❌ ' + data.error, 'error'); }
+    }
+
+    // ── Delete File ───────────────────────────────────────────────────────
+    async function deleteFile(id) {
+      if (!confirm('Are you sure you want to delete this file?')) return;
+      const res  = await fetch('/api/files/' + id, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const data = await res.json();
+      if (res.ok) { showToast('🗑 File deleted.', 'info'); loadFiles(); loadStorage(); }
+      else { showToast('❌ ' + data.error, 'error'); }
+    }
+
+    // ── Preview Modal ─────────────────────────────────────────────────────
+    function openPreview(id, name) {
+      const ext        = name.split('.').pop().toLowerCase();
+      const imageTypes = ['jpg','jpeg','png','gif','webp','svg','bmp'];
+      const textTypes  = ['txt','md','js','jsx','ts','tsx','css','html',
+                          'json','xml','csv','py','java','cpp','c','sh',
+                          'yaml','yml','ini','log','env'];
+      const pdfTypes   = ['pdf'];
+
+      const existing = document.getElementById('previewModal');
+      if (existing) existing.remove();
+
+      const modal = document.createElement('div');
+      modal.id    = 'previewModal';
+      modal.style.cssText = `
+        position:fixed;inset:0;background:rgba(0,0,0,0.85);
+        z-index:9999;display:flex;align-items:center;
+        justify-content:center;padding:20px;
+        backdrop-filter:blur(8px);`;
+
+      const box = document.createElement('div');
+      box.style.cssText = `
+        background:#1a1a2e;border:1px solid #2a2a45;
+        border-radius:16px;width:100%;max-width:860px;
+        max-height:90vh;display:flex;flex-direction:column;
+        overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.6);`;
+
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;
+                    padding:16px 20px;border-bottom:1px solid #2a2a45;flex-shrink:0;">
+          <span style="font-size:14px;font-weight:600;color:#e2e2f0;
+                       overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+                       max-width:500px;">👁 ${name}</span>
+          <div style="display:flex;gap:8px;flex-shrink:0;">
+            <button onclick="downloadFile(${id})"
+              style="padding:7px 14px;background:rgba(96,165,250,0.1);color:#60a5fa;
+                     border:1px solid rgba(96,165,250,0.2);border-radius:7px;
+                     cursor:pointer;font-size:12px;font-weight:500;">
+              ⬇ Download
+            </button>
+            <button onclick="document.getElementById('previewModal').remove()"
+              style="padding:7px 14px;background:rgba(248,113,113,0.1);color:#f87171;
+                     border:1px solid rgba(248,113,113,0.2);border-radius:7px;
+                     cursor:pointer;font-size:12px;font-weight:500;">
+              ✕ Close
+            </button>
+          </div>
+        </div>
+        <div id="previewContent"
+             style="flex:1;overflow:auto;display:flex;
+                    align-items:center;justify-content:center;
+                    padding:24px;min-height:200px;">
+          <p style="color:#6b6b8a;font-size:14px;">⏳ Loading preview...</p>
+        </div>`;
+
+      modal.appendChild(box);
+      document.body.appendChild(modal);
+
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+      document.addEventListener('keydown', function esc(e) {
+        if (e.key === 'Escape') { modal.remove(); document.removeEventListener('keydown', esc); }
+      });
+
+      const content = document.getElementById('previewContent');
+
+      if (imageTypes.includes(ext)) {
+        fetch('/api/files/download/' + id, { headers: { Authorization: 'Bearer ' + token } })
+          .then(r => r.blob()).then(blob => {
+            const url = URL.createObjectURL(blob);
+            content.innerHTML = `<img src="${url}" alt="${name}"
+              style="max-width:100%;max-height:70vh;border-radius:8px;object-fit:contain;
+                     box-shadow:0 4px 24px rgba(0,0,0,0.4);" />`;
+          });
+
+      } else if (pdfTypes.includes(ext)) {
+        fetch('/api/files/download/' + id, { headers: { Authorization: 'Bearer ' + token } })
+          .then(r => r.blob()).then(blob => {
+            const url = URL.createObjectURL(blob);
+            content.style.padding = '0';
+            content.style.display = 'block';
+            content.innerHTML = `<iframe src="${url}"
+              style="width:100%;height:72vh;border:none;border-radius:0 0 16px 16px;"></iframe>`;
+          });
+
+      } else if (textTypes.includes(ext)) {
+        fetch('/api/files/download/' + id, { headers: { Authorization: 'Bearer ' + token } })
+          .then(r => r.text()).then(text => {
+            content.style.display  = 'block';
+            content.style.padding  = '0';
+            content.style.overflow = 'auto';
+            const escaped = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            content.innerHTML = `
+              <div style="display:flex;justify-content:space-between;align-items:center;
+                          padding:10px 20px;background:#12121a;
+                          border-bottom:1px solid #2a2a45;font-size:12px;color:#6b6b8a;">
+                <span>📄 ${name}</span>
+                <span>${text.split('\n').length} lines</span>
+              </div>
+              <pre style="margin:0;padding:20px;font-family:Consolas,'Courier New',monospace;
+                          font-size:13px;line-height:1.7;color:#e2e2f0;
+                          white-space:pre-wrap;word-break:break-word;
+                          max-height:65vh;overflow:auto;">${escaped}</pre>`;
+          });
+
+      } else {
+        content.innerHTML = `
+          <div style="text-align:center;color:#6b6b8a;">
+            <div style="font-size:52px;margin-bottom:16px;">📄</div>
+            <p style="margin-bottom:8px;font-size:15px;color:#e2e2f0;">
+              Cannot preview <strong style="color:#a78bfa">.${ext}</strong> files
+            </p>
+            <p style="font-size:13px;margin-bottom:20px;">Download the file to view it</p>
+            <button onclick="downloadFile(${id});document.getElementById('previewModal').remove();"
+              style="padding:10px 24px;background:linear-gradient(135deg,#7c5cbf,#6d45b0);
+                     color:#fff;border:none;border-radius:8px;cursor:pointer;
+                     font-size:14px;font-weight:600;">
+              ⬇ Download File
+            </button>
+          </div>`;
+      }
+    }
+
+    // ── Check Admin ───────────────────────────────────────────────────────
+    async function checkAdmin() {
+      const res  = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+      const data = await res.json();
+      if (data.is_admin) document.getElementById('adminLink').style.display = 'inline';
+    }
+
+    // ── Init ──────────────────────────────────────────────────────────────
+    loadStorage();
+    loadFiles();
+    checkAdmin();
+  </script>
+
+</body>
+</html>

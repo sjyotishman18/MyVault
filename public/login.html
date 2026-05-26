@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MyVault – Login</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-page">
+
+  <div class="auth-box">
+
+    <div class="auth-logo">
+      <span class="logo-icon">🔒</span>
+      <h1>MyVault</h1>
+      <p>Your personal cloud storage</p>
+    </div>
+
+    <div class="tab-buttons">
+      <button id="loginTab" class="tab active" onclick="showTab('login')">Login</button>
+      <button id="registerTab" class="tab" onclick="showTab('register')">Register</button>
+    </div>
+
+    <!-- Login Form -->
+    <div id="loginForm" class="input-group">
+      <div class="input-wrap">
+        <span class="input-icon">👤</span>
+        <input type="text" id="loginUsername" placeholder="Username" autocomplete="off" />
+      </div>
+      <div class="input-wrap">
+        <span class="input-icon">🔑</span>
+        <input type="password" id="loginPassword" placeholder="Password" autocomplete="off" />
+      </div>
+      <button class="btn-primary" onclick="login()">Login</button>
+    </div>
+
+    <!-- Register Form -->
+    <div id="registerForm" class="input-group" style="display:none;">
+      <div class="input-wrap">
+        <span class="input-icon">👤</span>
+        <input type="text" id="regUsername" placeholder="Choose a username" autocomplete="off" />
+      </div>
+      <div class="input-wrap">
+        <span class="input-icon">🔑</span>
+        <input type="password" id="regPassword" placeholder="Choose a password" autocomplete="off" />
+      </div>
+      <button class="btn-primary" onclick="register()">Create Account</button>
+    </div>
+
+    <p id="authMessage" class="message"></p>
+
+  </div>
+
+  <script>
+    // Clear fields on page load
+    window.onload = function() {
+      document.getElementById('loginUsername').value = '';
+      document.getElementById('loginPassword').value = '';
+      document.getElementById('regUsername').value   = '';
+      document.getElementById('regPassword').value   = '';
+    };
+
+    function showTab(tab) {
+      document.getElementById('loginForm').style.display    = tab === 'login'    ? 'flex' : 'none';
+      document.getElementById('registerForm').style.display = tab === 'register' ? 'flex' : 'none';
+      document.getElementById('loginTab').classList.toggle('active', tab === 'login');
+      document.getElementById('registerTab').classList.toggle('active', tab === 'register');
+      document.getElementById('authMessage').textContent = '';
+      document.getElementById('authMessage').className   = 'message';
+    }
+
+    function showMessage(text, type) {
+      const msg = document.getElementById('authMessage');
+      msg.textContent = text;
+      msg.style.color = type === 'error' ? '#f87171' : '#4ade80';
+      msg.classList.add('show');
+    }
+
+    async function login() {
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      if (!username || !password) { showMessage('Please fill in both fields.', 'error'); return; }
+
+      const res  = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('username', data.username);
+        window.location.href = '/dashboard.html';
+      } else {
+        showMessage(data.error, 'error');
+      }
+    }
+
+    async function register() {
+      const username = document.getElementById('regUsername').value.trim();
+      const password = document.getElementById('regPassword').value.trim();
+      if (!username || !password) { showMessage('Please fill in both fields.', 'error'); return; }
+
+      const res  = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        showMessage('Account created! You can now login.', 'success');
+        showTab('login');
+      } else {
+        showMessage(data.error, 'error');
+      }
+    }
+
+    // Allow pressing Enter to submit
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const activeTab = document.getElementById('loginTab').classList.contains('active');
+      if (activeTab) login(); else register();
+    });
+  </script>
+
+</body>
+</html>
