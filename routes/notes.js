@@ -18,27 +18,28 @@ function authenticateToken(req, res, next) {
 
 // ── GET: all notes for user ───────────────────────────────────────────────
 router.get('/', authenticateToken, (req, res) => {
-  db.all(
-    `SELECT * FROM notes WHERE user_id = ? ORDER BY updated_at DESC`,
-    [req.user.id],
-    (err, rows) => {
-      if (err) return res.status(500).json({ error: 'Database error.' });
-      res.json(rows);
-    }
-  );
+  try {
+    const rows = db.prepare(
+      `SELECT * FROM notes WHERE user_id = ? ORDER BY updated_at DESC`
+    ).all(req.user.id);
+    res.json(rows);
+  } catch (err) {
+    return res.status(500).json({ error: 'Database error.' });
+  }
 });
 
 // ── GET: single note ──────────────────────────────────────────────────────
 router.get('/:id', authenticateToken, (req, res) => {
-  db.get(
-    `SELECT * FROM notes WHERE id = ? AND user_id = ?`,
-    [req.params.id, req.user.id],
-    (err, note) => {
-      if (err) return res.status(500).json({ error: 'Database error.' });
-      if (!note) return res.status(404).json({ error: 'Note not found.' });
-      res.json(note);
-    }
-  );
+  try {
+    const note = db.prepare(
+      `SELECT * FROM notes WHERE id = ? AND user_id = ?`
+    ).get(req.params.id, req.user.id);
+
+    if (!note) return res.status(404).json({ error: 'Note not found.' });
+    res.json(note);
+  } catch (err) {
+    return res.status(500).json({ error: 'Database error.' });
+  }
 });
 
 // ── POST: create new note ─────────────────────────────────────────────────
@@ -46,14 +47,14 @@ router.post('/', authenticateToken, (req, res) => {
   const { title, content } = req.body;
   if (!title) return res.status(400).json({ error: 'Title is required.' });
 
-  db.run(
-    `INSERT INTO notes (title, content, user_id) VALUES (?, ?, ?)`,
-    [title, content || '', req.user.id],
-    function(err) {
-      if (err) return res.status(500).json({ error: 'Failed to create note.' });
-      res.json({ message: 'Note created!', id: this.lastID });
-    }
-  );
+  try {
+    const result = db.prepare(
+      `INSERT INTO notes (title, content, user_id) VALUES (?, ?, ?)`
+    ).run(title, content || '', req.user.id);
+    res.json({ message: 'Note created!', id: result.lastInsertRowid });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to create note.' });
+  }
 });
 
 // ── PUT: update note ──────────────────────────────────────────────────────
@@ -61,41 +62,38 @@ router.put('/:id', authenticateToken, (req, res) => {
   const { title, content } = req.body;
   if (!title) return res.status(400).json({ error: 'Title is required.' });
 
-  db.get(
-    `SELECT * FROM notes WHERE id = ? AND user_id = ?`,
-    [req.params.id, req.user.id],
-    (err, note) => {
-      if (err) return res.status(500).json({ error: 'Database error.' });
-      if (!note) return res.status(404).json({ error: 'Note not found.' });
+  try {
+    const note = db.prepare(
+      `SELECT * FROM notes WHERE id = ? AND user_id = ?`
+    ).get(req.params.id, req.user.id);
 
-      db.run(
-        `UPDATE notes SET title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`,
-        [title, content || '', req.params.id],
-        (err) => {
-          if (err) return res.status(500).json({ error: 'Failed to update note.' });
-          res.json({ message: 'Note saved!' });
-        }
-      );
-    }
-  );
+    if (!note) return res.status(404).json({ error: 'Note not found.' });
+
+    db.prepare(
+      `UPDATE notes SET title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`
+    ).run(title, content || '', req.params.id);
+
+    res.json({ message: 'Note saved!' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to update note.' });
+  }
 });
 
 // ── DELETE: delete note ───────────────────────────────────────────────────
 router.delete('/:id', authenticateToken, (req, res) => {
-  db.get(
-    `SELECT * FROM notes WHERE id = ? AND user_id = ?`,
-    [req.params.id, req.user.id],
-    (err, note) => {
-      if (err) return res.status(500).json({ error: 'Database error.' });
-      if (!note) return res.status(404).json({ error: 'Note not found.' });
+  try {
+    const note = db.prepare(
+      `SELECT * FROM notes WHERE id = ? AND user_id = ?`
+    ).get(req.params.id, req.user.id);
 
-      db.run(`DELETE FROM notes WHERE id = ?`, [req.params.id], (err) => {
-        if (err) return res.status(500).json({ error: 'Failed to delete note.' });
-        res.json({ message: 'Note deleted.' });
-      });
-    }
-  );
+    if (!note) return res.status(404).json({ error: 'Note not found.' });
+
+    db.prepare(`DELETE FROM notes WHERE id = ?`).run(req.params.id);
+    res.json({ message: 'Note deleted.' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to delete note.' });
+  }
 });
 
 module.exports = router;

@@ -15,16 +15,15 @@ router.post('/register', (req, res) => {
   bcrypt.hash(password, 10, (err, hashedPassword) => {
     if (err) return res.status(500).json({ error: 'Error hashing password.' });
 
-    db.run(
-      `INSERT INTO users (username, password, created_at) VALUES (?, ?, datetime('now'))`,
-      [username, hashedPassword],
-      function (err) {
-        if (err) {
-          return res.status(400).json({ error: 'Username already exists.' });
-        }
-        res.json({ message: 'Account created successfully!' });
-      }
-    );
+    try {
+      const stmt = db.prepare(
+        `INSERT INTO users (username, password, created_at) VALUES (?, ?, datetime('now'))`
+      );
+      stmt.run(username, hashedPassword);
+      res.json({ message: 'Account created successfully!' });
+    } catch (err) {
+      return res.status(400).json({ error: 'Username already exists.' });
+    }
   });
 });
 
@@ -36,27 +35,27 @@ router.post('/login', (req, res) => {
     return res.status(400).json({ error: 'Username and password required.' });
   }
 
-  db.get(
-    `SELECT * FROM users WHERE username = ?`,
-    [username],
-    (err, user) => {
-      if (err) return res.status(500).json({ error: 'Database error.' });
-      if (!user) return res.status(401).json({ error: 'Invalid credentials.' });
+  let user;
+  try {
+    user = db.prepare(`SELECT * FROM users WHERE username = ?`).get(username);
+  } catch (err) {
+    return res.status(500).json({ error: 'Database error.' });
+  }
 
-      bcrypt.compare(password, user.password, (err, match) => {
-        if (err) return res.status(500).json({ error: 'Error checking password.' });
-        if (!match) return res.status(401).json({ error: 'Invalid credentials.' });
+  if (!user) return res.status(401).json({ error: 'Invalid credentials.' });
 
-        const token = jwt.sign(
-          { id: user.id, username: user.username },
-          process.env.JWT_SECRET,
-          { expiresIn: '24h' }
-        );
+  bcrypt.compare(password, user.password, (err, match) => {
+    if (err) return res.status(500).json({ error: 'Error checking password.' });
+    if (!match) return res.status(401).json({ error: 'Invalid credentials.' });
 
-        res.json({ token, username: user.username });
-      });
-    }
-  );
+    const token = jwt.sign(
+      { id: user.id, username: user.username },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    res.json({ token, username: user.username });
+  });
 });
 
 // CHECK: is current user admin?
@@ -69,10 +68,12 @@ router.get('/me', (req, res) => {
   jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
     if (err) return res.status(403).json({ error: 'Invalid token.' });
 
-    db.get(`SELECT is_admin FROM users WHERE id = ?`, [user.id], (err, row) => {
-      if (err) return res.status(500).json({ error: 'Database error.' });
+    try {
+      const row = db.prepare(`SELECT is_admin FROM users WHERE id = ?`).get(user.id);
       res.json({ is_admin: row ? row.is_admin : 0 });
-    });
+    } catch (err) {
+      return res.status(500).json({ error: 'Database error.' });
+    }
   });
 });
 
@@ -92,22 +93,28 @@ router.post('/change-password', (req, res) => {
     if (newPassword.length < 4)
       return res.status(400).json({ error: 'New password must be at least 4 characters.' });
 
-    db.get(`SELECT * FROM users WHERE id = ?`, [user.id], (err, row) => {
-      if (err)  return res.status(500).json({ error: 'Database error.' });
-      if (!row) return res.status(404).json({ error: 'User not found.' });
+    let row;
+    try {
+      row = db.prepare(`SELECT * FROM users WHERE id = ?`).get(user.id);
+    } catch (err) {
+      return res.status(500).json({ error: 'Database error.' });
+    }
 
-      bcrypt.compare(currentPassword, row.password, (err, match) => {
-        if (err)   return res.status(500).json({ error: 'Error checking password.' });
-        if (!match) return res.status(401).json({ error: 'Current password is incorrect.' });
+    if (!row) return res.status(404).json({ error: 'User not found.' });
 
-        bcrypt.hash(newPassword, 10, (err, hashed) => {
-          if (err) return res.status(500).json({ error: 'Error hashing password.' });
+    bcrypt.compare(currentPassword, row.password, (err, match) => {
+      if (err)    return res.status(500).json({ error: 'Error checking password.' });
+      if (!match) return res.status(401).json({ error: 'Current password is incorrect.' });
 
-          db.run(`UPDATE users SET password = ? WHERE id = ?`, [hashed, user.id], (err) => {
-            if (err) return res.status(500).json({ error: 'Failed to update password.' });
-            res.json({ message: 'Password changed successfully!' });
-          });
-        });
+      bcrypt.hash(newPassword, 10, (err, hashed) => {
+        if (err) return res.status(500).json({ error: 'Error hashing password.' });
+
+        try {
+          db.prepare(`UPDATE users SET password = ? WHERE id = ?`).run(hashed, user.id);
+          res.json({ message: 'Password changed successfully!' });
+        } catch (err) {
+          return res.status(500).json({ error: 'Failed to update password.' });
+        }
       });
     });
   });

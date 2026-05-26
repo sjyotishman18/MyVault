@@ -21,65 +21,59 @@ function authenticateToken(req, res, next) {
 
 // ── Middleware: verify Admin ──────────────────────────────────────────────
 function requireAdmin(req, res, next) {
-  db.get(
-    `SELECT is_admin FROM users WHERE id = ?`,
-    [req.user.id],
-    (err, row) => {
-      if (err)          return res.status(500).json({ error: 'Database error.' });
-      if (!row || !row.is_admin)
-                        return res.status(403).json({ error: 'Admin access required.' });
-      next();
-    }
-  );
+  try {
+    const row = db.prepare(`SELECT is_admin FROM users WHERE id = ?`).get(req.user.id);
+    if (!row || !row.is_admin)
+      return res.status(403).json({ error: 'Admin access required.' });
+    next();
+  } catch (err) {
+    return res.status(500).json({ error: 'Database error.' });
+  }
 }
 
 // ── GET: all users with storage usage ────────────────────────────────────
 router.get('/users', authenticateToken, requireAdmin, (req, res) => {
-  db.all(
-    `SELECT
-       u.id,
-       u.username,
-       u.is_admin,
-       u.created_at,
-       u.storage_limit,
-       COALESCE(SUM(f.size), 0) AS used,
-       COUNT(f.id)              AS file_count
-     FROM users u
-     LEFT JOIN files f ON f.user_id = u.id
-     GROUP BY u.id
-     ORDER BY u.created_at DESC`,
-    [],
-    (err, rows) => {
-      if (err) {
-        console.error('Admin users error:', err.message);
-        return res.status(500).json({ error: err.message });
-      }
-      res.json(rows);
-    }
-  );
+  try {
+    const rows = db.prepare(
+      `SELECT
+         u.id,
+         u.username,
+         u.is_admin,
+         u.created_at,
+         u.storage_limit,
+         COALESCE(SUM(f.size), 0) AS used,
+         COUNT(f.id)              AS file_count
+       FROM users u
+       LEFT JOIN files f ON f.user_id = u.id
+       GROUP BY u.id
+       ORDER BY u.created_at DESC`
+    ).all();
+    res.json(rows);
+  } catch (err) {
+    console.error('Admin users error:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 // ── GET: site wide stats ──────────────────────────────────────────────────
 router.get('/stats', authenticateToken, requireAdmin, (req, res) => {
-  db.get(
-    `SELECT
-       (SELECT COUNT(*) FROM users)            AS total_users,
-       (SELECT COUNT(*) FROM files)            AS total_files,
-       (SELECT COALESCE(SUM(size),0) FROM files) AS total_used`,
-    [],
-    (err, row) => {
-      if (err) {
-        console.error('Admin stats error:', err.message);
-        return res.status(500).json({ error: err.message });
-      }
-      res.json({
-        total_users  : row.total_users,
-        total_files  : row.total_files,
-        total_used   : row.total_used,
-        storage_limit: STORAGE_LIMIT
-      });
-    }
-  );
+  try {
+    const row = db.prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM users)              AS total_users,
+         (SELECT COUNT(*) FROM files)              AS total_files,
+         (SELECT COALESCE(SUM(size),0) FROM files) AS total_used`
+    ).get();
+    res.json({
+      total_users  : row.total_users,
+      total_files  : row.total_files,
+      total_used   : row.total_used,
+      storage_limit: STORAGE_LIMIT
+    });
+  } catch (err) {
+    console.error('Admin stats error:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 // ── DELETE: delete a user and all their files ─────────────────────────────
@@ -93,9 +87,9 @@ router.delete('/users/:id', authenticateToken, requireAdmin, (req, res) => {
   const fs   = require('fs');
   const path = require('path');
 
-  // Get all files for this user
-  db.all(`SELECT * FROM files WHERE user_id = ?`, [userId], (err, files) => {
-    if (err) return res.status(500).json({ error: 'Database error.' });
+  try {
+    // Get all files for this user
+    const files = db.prepare(`SELECT * FROM files WHERE user_id = ?`).all(userId);
 
     // Delete physical files
     files.forEach(file => {
@@ -104,19 +98,14 @@ router.delete('/users/:id', authenticateToken, requireAdmin, (req, res) => {
     });
 
     // Delete from database
-    db.run(`DELETE FROM files WHERE user_id = ?`, [userId], (err) => {
-      if (err) return res.status(500).json({ error: 'Failed to delete files.' });
+    db.prepare(`DELETE FROM files WHERE user_id = ?`).run(userId);
+    db.prepare(`DELETE FROM notes WHERE user_id = ?`).run(userId);
+    db.prepare(`DELETE FROM users WHERE id = ?`).run(userId);
 
-      db.run(`DELETE FROM notes WHERE user_id = ?`, [userId], (err) => {
-        if (err) return res.status(500).json({ error: 'Failed to delete notes.' });
-
-        db.run(`DELETE FROM users WHERE id = ?`, [userId], (err) => {
-          if (err) return res.status(500).json({ error: 'Failed to delete user.' });
-          res.json({ message: 'User and all their data deleted successfully.' });
-        });
-      });
-    });
-  });
+    res.json({ message: 'User and all their data deleted successfully.' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to delete user.' });
+  }
 });
 
 // ── PATCH: toggle admin status ────────────────────────────────────────────
@@ -127,16 +116,16 @@ router.patch('/users/:id/toggle-admin', authenticateToken, requireAdmin, (req, r
     return res.status(400).json({ error: 'You cannot change your own admin status.' });
   }
 
-  db.get(`SELECT is_admin FROM users WHERE id = ?`, [userId], (err, row) => {
-    if (err)  return res.status(500).json({ error: 'Database error.' });
+  try {
+    const row = db.prepare(`SELECT is_admin FROM users WHERE id = ?`).get(userId);
     if (!row) return res.status(404).json({ error: 'User not found.' });
 
     const newStatus = row.is_admin ? 0 : 1;
-    db.run(`UPDATE users SET is_admin = ? WHERE id = ?`, [newStatus, userId], (err) => {
-      if (err) return res.status(500).json({ error: 'Failed to update admin status.' });
-      res.json({ message: newStatus ? 'User promoted to admin.' : 'Admin removed.' });
-    });
-  });
+    db.prepare(`UPDATE users SET is_admin = ? WHERE id = ?`).run(newStatus, userId);
+    res.json({ message: newStatus ? 'User promoted to admin.' : 'Admin removed.' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to update admin status.' });
+  }
 });
 
 module.exports = router;
